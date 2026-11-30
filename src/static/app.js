@@ -2,7 +2,14 @@ document.addEventListener("DOMContentLoaded", () => {
   const activitiesList = document.getElementById("activities-list");
   const activitySelect = document.getElementById("activity");
   const signupForm = document.getElementById("signup-form");
+  const signupContainer = document.getElementById("signup-container");
   const messageDiv = document.getElementById("message");
+
+  let teacherCredentials = null;
+
+  const loginButton = document.getElementById("login-button");
+  const logoutButton = document.getElementById("logout-button");
+  const adminStatus = document.getElementById("admin-status");
 
   // Function to fetch activities from API
   async function fetchActivities() {
@@ -10,8 +17,9 @@ document.addEventListener("DOMContentLoaded", () => {
       const response = await fetch("/activities");
       const activities = await response.json();
 
-      // Clear loading message
+      // Clear loading message and rebuild the activity dropdown
       activitiesList.innerHTML = "";
+      activitySelect.innerHTML = '<option value="">-- Select an activity --</option>';
 
       // Populate activities list
       Object.entries(activities).forEach(([name, details]) => {
@@ -60,6 +68,7 @@ document.addEventListener("DOMContentLoaded", () => {
       document.querySelectorAll(".delete-btn").forEach((button) => {
         button.addEventListener("click", handleUnregister);
       });
+      updateAdminControls();
     } catch (error) {
       activitiesList.innerHTML =
         "<p>Failed to load activities. Please try again later.</p>";
@@ -80,6 +89,9 @@ document.addEventListener("DOMContentLoaded", () => {
         )}/unregister?email=${encodeURIComponent(email)}`,
         {
           method: "DELETE",
+          headers: teacherCredentials
+            ? { Authorization: `Basic ${teacherCredentials}` }
+            : {},
         }
       );
 
@@ -124,6 +136,9 @@ document.addEventListener("DOMContentLoaded", () => {
         )}/signup?email=${encodeURIComponent(email)}`,
         {
           method: "POST",
+          headers: teacherCredentials
+            ? { Authorization: `Basic ${teacherCredentials}` }
+            : {},
         }
       );
 
@@ -155,6 +170,72 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
+  function updateAdminControls() {
+    const loggedIn = teacherCredentials !== null;
+    loginButton.classList.toggle("hidden", loggedIn);
+    logoutButton.classList.toggle("hidden", !loggedIn);
+    adminStatus.classList.toggle("hidden", !loggedIn);
+    signupContainer.classList.toggle("hidden", !loggedIn);
+    adminStatus.textContent = loggedIn ? "Teacher mode" : "";
+
+    document.querySelectorAll(".delete-btn").forEach((button) => {
+      button.classList.toggle("hidden", !loggedIn);
+    });
+  }
+
+  loginButton.addEventListener("click", async () => {
+    const username = window.prompt("Teacher username:");
+    if (!username) return;
+
+    const password = window.prompt("Teacher password:");
+    if (password === null) return;
+
+    const credentials = btoa(`${username}:${password}`);
+
+    try {
+      const response = await fetch("/activities", {
+        headers: { Authorization: `Basic ${credentials}` }
+      });
+
+      if (!response.ok) {
+        throw new Error("Invalid credentials");
+      }
+
+      // Verify credentials against a protected endpoint without changing data.
+      const testResponse = await fetch("/admin/login", {
+        method: "POST",
+        headers: { Authorization: `Basic ${credentials}` }
+      });
+
+      if (!testResponse.ok) {
+        throw new Error("Invalid credentials");
+      }
+
+      teacherCredentials = credentials;
+      updateAdminControls();
+      fetchActivities();
+      messageDiv.textContent = "Teacher login successful";
+      messageDiv.className = "success";
+      messageDiv.classList.remove("hidden");
+    } catch (error) {
+      teacherCredentials = null;
+      updateAdminControls();
+      messageDiv.textContent = error.message || "Login failed";
+      messageDiv.className = "error";
+      messageDiv.classList.remove("hidden");
+    }
+  });
+
+  logoutButton.addEventListener("click", () => {
+    teacherCredentials = null;
+    updateAdminControls();
+    fetchActivities();
+    messageDiv.textContent = "Logged out";
+    messageDiv.className = "info";
+    messageDiv.classList.remove("hidden");
+  });
+
   // Initialize app
+  updateAdminControls();
   fetchActivities();
 });

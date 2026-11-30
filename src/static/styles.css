@@ -198,3 +198,19 @@ footer {
   padding: 20px;
   color: #666;
 }
+
+#admin-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+#admin-status {
+  color: white;
+  background: #2e7d32;
+  border-radius: 999px;
+  padding: 6px 10px;
+  font-size: 14px;
+}
